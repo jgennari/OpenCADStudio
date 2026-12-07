@@ -24,6 +24,7 @@ impl OpenCADStudio {
             Message::Graph(message) => self.on_graph(message),
             Message::Background(msg) => self.update_background(msg),
             Message::Web(msg) => self.update_web(msg),
+            Message::ProjectHost(msg) => self.update_project_host(msg),
             Message::Tick(t) => self.on_tick(t),
 
             Message::FileOpen(msg) => self.update_file_open(msg),

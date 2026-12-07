@@ -180,6 +180,7 @@ pub enum ContextMenuNav {
 /// modal's ✕ (`Message::CloseModal`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ModalKind {
+    ProjectHosts,
     /// FILTER (and the Layer Manager's Layer Filter): a floating window.
     Filter,
     /// QSELECT's Quick Select: a floating window.
@@ -799,7 +800,8 @@ impl ModalKind {
     pub fn tool_scope(self) -> ToolScope {
         use ModalKind as K;
         match self {
-            K::About
+            K::ProjectHosts
+            | K::About
             | K::Shortcuts
             | K::Aliases
             | K::PluginManager

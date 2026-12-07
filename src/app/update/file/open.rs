@@ -601,6 +601,7 @@ impl OpenCADStudio {
         doc: document::Document,
         mut caches: crate::scene::DerivedCaches,
         ifccad_session: Option<ocs_save::IfccadSession>,
+        project: Option<crate::app::project_hosts::Binding>,
     ) -> Task<Message> {
         // If the user clicked Cancel while the parser was running, the
         // overlay state was cleared and we silently drop the result.
@@ -613,7 +614,7 @@ impl OpenCADStudio {
         // silently replaces the other tab's. Warn at open time — the
         // desktop identifies drawings by full path and needs no such check.
         #[cfg(target_arch = "wasm32")]
-        if self.tab_showing(&path).is_some() {
+        if project.is_none() && self.tab_showing(&path).is_some() {
             self.command_line.push_warning(
                 crate::tf!(
                     "\"{}\" is already open in another tab. On the web both \
@@ -719,7 +720,7 @@ impl OpenCADStudio {
         #[cfg(target_arch = "wasm32")]
         self.warn_unresolved_xrefs(&caches.xrefs);
         #[cfg(not(target_arch = "wasm32"))]
-        let thumbs_task = self.push_recent(path.clone());
+        let thumbs_task = if project.is_none() { self.push_recent(path.clone()) } else { Task::none() };
         #[cfg(target_arch = "wasm32")]
         let thumbs_task = Task::none();
 
@@ -727,6 +728,7 @@ impl OpenCADStudio {
             let t = &self.tabs[self.active_tab];
             !t.is_start
                 && t.current_path.is_none()
+                && t.project_binding().is_none()
                 && !t.dirty
                 && self.tabs[self.active_tab].scene.session.document.entities().count() == 0
         };
@@ -804,10 +806,18 @@ impl OpenCADStudio {
             .file_jobs.opening
             .as_ref()
             .and_then(|opening| opening.fingerprint.clone());
-        self.tabs[i].current_path = Some(path.clone());
+        let remote = project.is_some();
+        self.tabs[i].current_path = (!remote).then(|| path.clone());
+        if remote {
+            self.tabs[i].tab_title = name.clone();
+        }
         #[cfg(not(target_arch = "wasm32"))]
-        self.install_native_edit_guard(i, &path, opened_fingerprint);
-        self.tabs[i].scene.models.material_base_dir = path.parent().map(std::path::Path::to_path_buf);
+        if !remote {
+            self.install_native_edit_guard(i, &path, opened_fingerprint);
+        }
+        self.tabs[i].scene.models.material_base_dir = (!remote)
+            .then(|| path.parent().map(std::path::Path::to_path_buf))
+            .flatten();
         self.tabs[i].scene.session.document = doc;
         self.tabs[i].xref_unloaded =
             crate::io::xref_model::UnloadSet::from_document(&self.tabs[i].scene.session.document);
@@ -964,7 +974,9 @@ impl OpenCADStudio {
             .current_table_style_name
             .clone();
         #[cfg(not(target_arch = "wasm32"))]
-        self.notice_newer_autosave(i, &path);
+        if !remote {
+            self.notice_newer_autosave(i, &path);
+        }
         self.tabs[i].active_mleader_style = self.tabs[i]
             .scene
             .session.document
@@ -1017,6 +1029,7 @@ impl OpenCADStudio {
         // boundary announces `DocumentOpened` to native plugins exactly once
         // for this load (API v9).
         self.tabs[i].note_document_loaded(ifccad_session);
+        self.tabs[i].project_host = project;
         // Create Cropped Surface waiting for this drawing.
         self.crop_into_opened(i);
         // The tab list just changed (and the active tab with it): remember

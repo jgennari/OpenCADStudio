@@ -396,6 +396,15 @@ impl OpenCADStudio {
                 self.menus.menu_bar_popup = None;
                 self.update(Message::MenuCommand(line))
             }
+            MenuAction::ProjectHost { save } => {
+                use crate::ui::project_hosts::ProjectHostMsg;
+                self.menus.menu_bar_popup = None;
+                self.update(Message::ProjectHost(if save {
+                    ProjectHostMsg::ShowSave
+                } else {
+                    ProjectHostMsg::ShowOpen
+                }))
+            }
             MenuAction::Mtp => self.update(Message::Snap(SnapMsg::OverrideMtp)),
             MenuAction::From => self.update(Message::Snap(SnapMsg::OverrideFrom)),
             MenuAction::SnapOverride(t) => self.update(Message::Snap(SnapMsg::OverridePick(t))),

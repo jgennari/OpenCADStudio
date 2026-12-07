@@ -38,6 +38,7 @@ impl OpenCADStudio {
     pub(crate) fn modal_title_for(&self, kind: super::super::ModalKind) -> String {
         use super::super::ModalKind as K;
         match Some(kind) {
+            Some(K::ProjectHosts) => crate::tr!("project-hosts", "title"),
             Some(K::Filter) => self.filter_tool_title(),
             Some(K::QuickSelect) => super::qselect_tool_title(self.selection_ui.transparent_select.as_deref()),
             Some(K::LayerImport) => crate::t!("Import layers").into_owned(),
@@ -255,6 +256,7 @@ impl OpenCADStudio {
         ex: iced::Vector,
     ) -> Option<Element<'s, Message>> {
         Some(match kind {
+            super::super::ModalKind::ProjectHosts => self.project_hosts.view(),
             super::super::ModalKind::Filter => {
                 self.filter_tool_content(self.dialogs.filter_dialog.as_ref()?, ex)
             }

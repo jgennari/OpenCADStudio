@@ -16,6 +16,7 @@ pub mod log_file;
 pub mod menu_bar;
 pub mod message;
 pub mod messages;
+pub mod project_hosts;
 pub mod modal;
 pub mod node_graph;
 pub mod overlay;

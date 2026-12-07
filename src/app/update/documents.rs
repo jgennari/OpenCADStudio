@@ -27,6 +27,55 @@ use crate::ui::messages::AttachFileMsg;
 // How the application handles `FileOpenMsg`, the messages of `crate::ui::messages`.
 
 impl OpenCADStudio {
+    pub(in crate::app) fn install_opened_drawing(
+        &mut self,
+        (name, path, doc, caches, ifccad_session): crate::loader::OpenedDrawing,
+        project: Option<crate::app::project_hosts::Binding>,
+    ) -> Task<Message> {
+        #[cfg(target_arch = "wasm32")]
+        let loaded_name = name.clone();
+        let task = self.on_file_opened(name, path, doc, caches, ifccad_session, project);
+        self.ask_surface_detail();
+        // Its clouds were drawn while the drawing loaded, before the
+        // tab could take the end of their reads: draw them again.
+        self.redraw_read_clouds(self.active_tab);
+        #[cfg(target_arch = "wasm32")]
+        if crate::io::host_bridge::is_embed_mode() {
+            crate::io::host_bridge::emit_loaded(&loaded_name);
+            let dirty = self.tabs.get(self.active_tab).is_some_and(|tab| tab.dirty);
+            crate::io::host_bridge::emit_dirty(dirty);
+        }
+        // DXEVAL: an open compares the drawing's extraction tables.
+        let task = match self.evaluate_extraction_tables(
+            self.active_tab,
+            crate::app::commands::extraction_eval::EVENT_OPEN,
+            None,
+        ) {
+            Some(prompt) => Task::batch([task, prompt]),
+            None => task,
+        };
+        // Web: raster files dropped while this open was in flight
+        // registered after its caches were built — re-resolve any
+        // image the (possibly new) drawing references by name.
+        #[cfg(target_arch = "wasm32")]
+        {
+            let names = crate::scene::model::image_model::registered_image_names();
+            if !names.is_empty() {
+                for tab in self.tabs.iter_mut() {
+                    tab.scene.resolve_registered_image_names(&names);
+                }
+            }
+        }
+        // Images in (or dropped alongside) the opened drawing that
+        // exceeded the decode budget refused with a note; surface
+        // them now that the open has settled — the entities
+        // themselves show the broken-reference placeholder.
+        for note in crate::scene::model::image_model::take_decode_refusals() {
+            self.command_line.push_error(&note);
+        }
+        task
+    }
+
     pub(super) fn update_file_open(&mut self, msg: FileOpenMsg) -> Task<Message> {
         match msg {
             FileOpenMsg::OpenFile => self.on_open_file(),
@@ -414,48 +463,7 @@ impl OpenCADStudio {
                 if self.file_jobs.opening.as_ref().map(|opening| opening.id) != Some(open_id) {
                     return Task::none();
                 }
-                #[cfg(target_arch = "wasm32")]
-                let loaded_name = name.clone();
-                let task = self.on_file_opened(name, path, doc, caches, ifccad_session);
-                self.ask_surface_detail();
-                // Its clouds were drawn while the drawing loaded, before the
-                // tab could take the end of their reads: draw them again.
-                self.redraw_read_clouds(self.active_tab);
-                #[cfg(target_arch = "wasm32")]
-                if crate::io::host_bridge::is_embed_mode() {
-                    crate::io::host_bridge::emit_loaded(&loaded_name);
-                    let dirty = self.tabs.get(self.active_tab).is_some_and(|tab| tab.dirty);
-                    crate::io::host_bridge::emit_dirty(dirty);
-                }
-                // DXEVAL: an open compares the drawing's extraction tables.
-                let task = match self.evaluate_extraction_tables(
-                    self.active_tab,
-                    crate::app::commands::extraction_eval::EVENT_OPEN,
-                    None,
-                ) {
-                    Some(prompt) => Task::batch([task, prompt]),
-                    None => task,
-                };
-                // Web: raster files dropped while this open was in flight
-                // registered after its caches were built — re-resolve any
-                // image the (possibly new) drawing references by name.
-                #[cfg(target_arch = "wasm32")]
-                {
-                    let names = crate::scene::model::image_model::registered_image_names();
-                    if !names.is_empty() {
-                        for tab in self.tabs.iter_mut() {
-                            tab.scene.resolve_registered_image_names(&names);
-                        }
-                    }
-                }
-                // Images in (or dropped alongside) the opened drawing that
-                // exceeded the decode budget refused with a note; surface
-                // them now that the open has settled — the entities
-                // themselves show the broken-reference placeholder.
-                for note in crate::scene::model::image_model::take_decode_refusals() {
-                    self.command_line.push_error(&note);
-                }
-                task
+                self.install_opened_drawing((name, path, doc, caches, ifccad_session), None)
             }
             DocumentFileMsg::FileOpened(open_id, Err(e)) => {
                 if self.file_jobs.opening.as_ref().map(|opening| opening.id) != Some(open_id) {

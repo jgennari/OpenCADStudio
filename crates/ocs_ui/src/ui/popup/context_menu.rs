@@ -85,6 +85,8 @@ pub enum MenuAction {
     Command(String),
     /// Run a menu-bar line (`Message::MenuCommand`).
     MenuLine(String),
+    /// Open the first-party project picker in open or save mode.
+    ProjectHost { save: bool },
     /// One-shot "Mid Between 2 Points" snap override.
     Mtp,
     /// One-shot base point and offset modifier.
@@ -536,6 +538,16 @@ pub fn menu_line_item(
     if !hint.is_empty() {
         item = item.hint(hint);
     }
+    item.icon = icon.map(MenuIcon::Tool);
+    item
+}
+
+pub(in crate::ui) fn project_host_menu_item(
+    label: String,
+    save: bool,
+    icon: Option<&'static [u8]>,
+) -> MenuItem {
+    let mut item = MenuItem::new(label, MenuAction::ProjectHost { save });
     item.icon = icon.map(MenuIcon::Tool);
     item
 }

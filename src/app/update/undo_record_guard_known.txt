@@ -97,3 +97,8 @@ automation:run REVCLOUD
 automation:run SETVAR
 control:plot
 control:xref_source_register
+
+# Project loads replace the drawing. Project saves sync saved view/header fields and source identity.
+ProjectHost(Opened)
+ProjectHost(Save)
+ProjectHost(Saved)

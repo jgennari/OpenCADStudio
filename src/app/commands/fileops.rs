@@ -321,6 +321,14 @@ impl OpenCADStudio {
     /// CLOSE or EXIT answered Yes: save to the drawing's file, then close
     /// it, or go on with the exit (`quit`).
     fn save_then(&mut self, i: usize, quit: bool) -> Task<Message> {
+        let continuation = if quit {
+            crate::app::PendingClose::Quit
+        } else {
+            crate::app::PendingClose::Tab(self.tabs[i].id)
+        };
+        if let Some(task) = self.save_tracked_project(i, Some(continuation)) {
+            return task;
+        }
         #[cfg(not(target_arch = "wasm32"))]
         {
             let path = self.tabs[i]
@@ -1117,12 +1125,13 @@ fn start_saveall(app: &mut OpenCADStudio, _command_text: &str, _i: usize) -> Opt
         );
         return Some(Task::none());
     }
+    let hosted = app.save_all_tracked_projects();
     #[cfg(not(target_arch = "wasm32"))]
     {
         let mut saved = 0usize;
         let mut skipped = 0usize;
         for t in 0..app.tabs.len() {
-            if app.tabs[t].is_start || app.tabs[t].block_test.is_some() {
+            if app.tabs[t].is_start || app.tabs[t].block_test.is_some() || app.tabs[t].project_binding().is_some() {
                 continue;
             }
             if let Some(path) = app.tabs[t].current_path.clone() {
@@ -1166,10 +1175,10 @@ fn start_saveall(app: &mut OpenCADStudio, _command_text: &str, _i: usize) -> Opt
     {
         // Web: every dirty saved tab is serialized and downloaded
         // in one pass — see `saveall_web` for the flow.
-        return Some(app.saveall_web());
+        return Some(Task::batch([hosted, app.saveall_web()]));
     }
     #[cfg(not(target_arch = "wasm32"))]
-    Some(Task::none())
+    Some(hosted)
 }
 
 inventory::submit!(crate::app::commands::AppCommandStart {

@@ -273,6 +273,21 @@ impl OpenCADStudio {
     }
 
     pub(super) fn on_unsaved_dialog_save(&mut self) -> Task<Message> {
+        if let Some(pending) = self.pending.pending_close.clone() {
+            let target = match pending {
+                crate::app::PendingClose::Tab(id) => self.tabs.iter().position(|tab| tab.id == id),
+                crate::app::PendingClose::Quit => self.tabs.iter().position(|tab| tab.dirty),
+            };
+            if let Some(idx) = target {
+                if self.project_hosts.saving(self.tabs[idx].id) {
+                    self.command_line.push_info(&crate::tr!("project-hosts", "save-in-progress"));
+                    return Task::none();
+                }
+                if let Some(task) = self.save_tracked_project(idx, Some(pending)) {
+                    return task;
+                }
+            }
+        }
         #[cfg(not(target_arch = "wasm32"))]
         {
             let Some(pending) = self.pending.pending_close.clone() else {

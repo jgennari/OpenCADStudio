@@ -29,6 +29,7 @@ pub enum Message {
     Plugin(crate::ui::messages::PluginMsg),
     /// The web build's browser events: fonts, files, clipboard, recent files, links and autosaves.
     Web(crate::ui::messages::WebMsg),
+    ProjectHost(crate::ui::project_hosts::ProjectHostMsg),
     /// Pasting: the Ctrl+V routing and the system clipboard reads PASTECLIP, PASTESPEC and PASTEASHYPERLINK start.
     Clipboard(crate::ui::messages::ClipboardMsg),
     /// Changing the selection from the keyboard and menus: select all, similar, invert, delete, draw order.

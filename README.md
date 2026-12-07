@@ -225,6 +225,8 @@ Desktop plugins run in separate processes and communicate with the host through 
 
 ## Project documentation
 
+- [Project Hosts](docs/project-hosts.md) for opening, saving, and reviewing hosted drawings from the editor.
+
 - [Automation API](docs/automation/README.md)
 - [Plugin architecture](docs/plugin-architecture.md)
 - [Tessellation pipeline](docs/tessellation.md)

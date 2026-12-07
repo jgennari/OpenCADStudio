@@ -284,6 +284,9 @@ web-sys = { version = "=0.3.85", features = [
     # the body size is pre-checked against the Content-Length `Headers`.
     "Request",
     "RequestInit",
+    "RequestCache",
+    "RequestCredentials",
+    "RequestRedirect",
     "AbortController",
     "AbortSignal",
     "DomException",

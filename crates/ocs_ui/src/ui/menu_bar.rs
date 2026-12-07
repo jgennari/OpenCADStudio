@@ -1,6 +1,5 @@
 //! Classic pull-down menus above the ribbon (MENUBAR 1). Every entry runs a
-//! command, so the menus stay a view of the command set rather than a second
-//! implementation of it.
+//! command or opens an editor picker, keeping menu entries as dispatch only.
 
 use crate::ui::message::Message;
 use crate::ui::style::{chrome, kit_metrics as km, text as ui_text};
@@ -25,6 +24,8 @@ enum Entry {
     /// as in a menu macro) and shortcut text.
     Cmd(&'static str, &'static str, &'static str),
     Sep,
+    OpenFromProject,
+    SaveToProject,
     /// Label and the entries of a submenu.
     Sub(&'static str, &'static [Entry]),
 }
@@ -75,6 +76,7 @@ const MENUS: &[(&str, &[Entry])] = &[
             Cmd("New...", "NEW", "Ctrl+N"),
             Cmd("New Sheet Set...", "NEWSHEETSET", ""),
             Cmd("Open...", "OPEN", "Ctrl+O"),
+            Entry::OpenFromProject,
             Cmd("Open Sheet Set...", "OPENSHEETSET", ""),
             Cmd("Load Markup Set...", "MARKUP", ""),
             Cmd("Close", "CLOSE", ""),
@@ -84,6 +86,7 @@ const MENUS: &[(&str, &[Entry])] = &[
             Sep,
             Cmd("Save", "QSAVE", "Ctrl+S"),
             Cmd("Save As...", "SAVEAS", "Ctrl+Shift+S"),
+            Entry::SaveToProject,
             Cmd("Export...", "EXPORT", ""),
             Cmd("Export STL", "STLOUT", ""),
             Cmd("Export STEP AP214", "STEPOUT", ""),
@@ -874,6 +877,13 @@ pub fn keyboard_menu(
         };
         let line = match on_press.as_deref() {
             Some(Message::MenuCommand(line)) => Some(line.clone()),
+            Some(Message::ProjectHost(action)) => {
+                return Some(crate::ui::popup::context_menu::project_host_menu_item(
+                    label.clone(),
+                    matches!(action, crate::ui::project_hosts::ProjectHostMsg::ShowSave),
+                    *icon,
+                ));
+            }
             _ => None,
         };
         Some(menu_line_item(label.clone(), line, tail.clone(), *icon))
@@ -1024,8 +1034,7 @@ pub fn search_entries() -> Vec<SearchEntry> {
                     line,
                     icon: command_icon(line),
                 }),
-                Cmd(..) => {}
-                Sep => {}
+                Cmd(..) | Sep | Entry::OpenFromProject | Entry::SaveToProject => {}
                 Sub(label, entries) => {
                     walk(entries, &format!("{path} › {}", crate::t!(label)), out);
                 }
@@ -1132,6 +1141,24 @@ fn rows(
                     tail,
                     on_press: implemented(command)
                         .then(|| Box::new(Message::MenuCommand(command.to_string()))),
+                }
+            }
+            Entry::OpenFromProject | Entry::SaveToProject => {
+                use crate::ui::project_hosts::ProjectHostMsg;
+                let save = matches!(entry_def, Entry::SaveToProject);
+                Row::Cmd {
+                    icon: command_icon(if save { "QSAVE" } else { "OPEN" }),
+                    label: if save {
+                        crate::tr!("project-hosts", "save")
+                    } else {
+                        crate::tr!("project-hosts", "open")
+                    },
+                    tail: String::new(),
+                    on_press: Some(Box::new(Message::ProjectHost(if save {
+                        ProjectHostMsg::ShowSave
+                    } else {
+                        ProjectHostMsg::ShowOpen
+                    }))),
                 }
             }
             Sep => Row::Sep,

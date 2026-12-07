@@ -1911,6 +1911,7 @@ impl Ribbon {
         undo_count: usize,
         redo_count: usize,
         menus: Option<Element<'a, Message>>,
+        project_history: bool,
     ) -> Element<'a, Message> {
         let logo = PosReport::new(TAB_ROW_LOGO_ID, self.logo_button(false));
         let mut own = row![logo].spacing(TAB_ROW_GAP).align_y(iced::Center);
@@ -1932,6 +1933,11 @@ impl Ribbon {
             // Not there: unmeasured again for when it comes back.
             self.title_qat_w
                 .store(f32::NAN.to_bits(), Ordering::Relaxed);
+        }
+        if project_history {
+            let history = crate::tr!("project-hosts", "history");
+            own = own.push(iced::widget::button(iced::widget::text(history).size(12))
+                .on_press(Message::ProjectHost(crate::ui::project_hosts::ProjectHostMsg::ActiveHistory)));
         }
         // Right-clicked, the logo and the toolbar offer where the toolbar
         // shows, as the tab row does; the menus keep their own presses.
@@ -3696,9 +3702,9 @@ mod tests {
                 ..RibbonLayout::default()
             });
             for closed in [false, true] {
-                std::hint::black_box(ribbon.title_bar_start(closed, false, 3, 1, None));
+                std::hint::black_box(ribbon.title_bar_start(closed, false, 3, 1, None, false));
                 let menus = iced::widget::text("File").into();
-                std::hint::black_box(ribbon.title_bar_start(closed, false, 3, 1, Some(menus)));
+                std::hint::black_box(ribbon.title_bar_start(closed, false, 3, 1, Some(menus), false));
                 let qat_in_title = ribbon.qat_placement(closed) == Some(QatPosition::TitleBar);
                 // The menus go up where the window holds them, beside the
                 // toolbar when that is up there too.

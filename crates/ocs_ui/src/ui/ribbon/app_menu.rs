@@ -106,6 +106,15 @@ impl Ribbon {
                 }
             })
             .collect();
+        use crate::ui::project_hosts::ProjectHostMsg;
+        items.insert(2, Item::new(
+            crate::tr!("project-hosts", "open"),
+            Message::ProjectHost(ProjectHostMsg::ShowOpen),
+        ).icon(icons::FOLDER_OPEN));
+        items.insert(5, Item::new(
+            crate::tr!("project-hosts", "save"),
+            Message::ProjectHost(ProjectHostMsg::ShowSave),
+        ).icon(icons::SAVE));
         if !recent.is_empty() {
             items.push(Item::Separator);
             items.push(Item::Heading(

@@ -152,6 +152,7 @@ pub(super) struct DocumentTab {
     pub(super) scene: Box<Scene>,
     pub(super) table_grip: Option<super::visibility::TableGrip>,
     pub(super) current_path: Option<PathBuf>,
+    pub(super) project_host: Option<super::project_hosts::Binding>,
     /// Persistent native edit lease for the drawing currently at
     /// `current_path`. The sidecar portion survives atomic file replacement.
     #[cfg(not(target_arch = "wasm32"))]
@@ -921,6 +922,7 @@ impl DocumentTab {
             id: NEXT_DOCUMENT_TAB_ID.fetch_add(1, Ordering::Relaxed),
             scene,
             current_path: None,
+            project_host: None,
             #[cfg(not(target_arch = "wasm32"))]
             edit_lease: None,
             #[cfg(not(target_arch = "wasm32"))]
@@ -1056,6 +1058,7 @@ impl DocumentTab {
         crate::modules::draw::draw::attdef::session().forget_place_of(self.id);
         crate::modules::annotate::text::forget_place_of(self.id);
         self.document_generation = self.document_generation.wrapping_add(1);
+        self.project_host = None;
         self.ifccad_session = ifccad_session;
         self.document_opened_pending = true;
     }
@@ -1065,6 +1068,11 @@ impl DocumentTab {
     /// cleared drawing sees the new generation and drops its result.
     pub(super) fn note_drawing_cleared(&mut self) {
         self.document_generation = self.document_generation.wrapping_add(1);
+        self.project_host = None;
+    }
+
+    pub(super) fn project_binding(&self) -> Option<&super::project_hosts::Binding> {
+        self.project_host.as_ref().filter(|_| self.current_path.is_none())
     }
 
     pub(super) fn tab_display_name(&self) -> String {

@@ -310,7 +310,7 @@ impl OpenCADStudio {
         let mut skipped = 0usize;
         let mut pending = Vec::new();
         for t in 0..self.tabs.len() {
-            if self.tabs[t].is_start || self.tabs[t].block_test.is_some() {
+            if self.tabs[t].is_start || self.tabs[t].block_test.is_some() || self.tabs[t].project_binding().is_some() {
                 continue;
             }
             let Some(path) = self.tabs[t].current_path.clone() else {
@@ -996,6 +996,7 @@ impl OpenCADStudio {
                 .map(|name| std::path::PathBuf::from(name.to_string_lossy().into_owned()))
                 .unwrap_or_else(|| std::path::PathBuf::from(filename.clone())),
         );
+        self.tabs[i].project_host = None;
         self.tabs[i].scene.session.document.version = version;
         self.tabs[i].recovery_save_as_required = false;
         // A save may have renamed the tab (Save As): refresh the remembered
@@ -1716,6 +1717,7 @@ impl OpenCADStudio {
                         );
                     }
                     self.tabs[i].current_path = Some(outcome.path.clone());
+                    self.tabs[i].project_host = None;
                     self.tabs[i].scene.session.document.version = outcome.version;
                     if matches!(
                         outcome.purpose,
@@ -1962,6 +1964,10 @@ impl OpenCADStudio {
             return Task::none();
         }
         let i = self.active_tab;
+        if self.project_hosts.saving(self.tabs[i].id) {
+            self.command_line.push_info(&crate::tr!("project-hosts", "save-in-progress"));
+            return Task::none();
+        }
         // DXEVAL: a save may first offer (or make) outdated extraction
         // table updates.
         if let Some(task) = self.evaluate_extraction_tables(
@@ -1969,6 +1975,9 @@ impl OpenCADStudio {
             crate::app::commands::extraction_eval::EVENT_SAVE,
             Some(Message::Save(SaveMsg::File)),
         ) {
+            return task;
+        }
+        if let Some(task) = self.save_tracked_project(i, None) {
             return task;
         }
         // Web serializes immediately below. Native preparation happens

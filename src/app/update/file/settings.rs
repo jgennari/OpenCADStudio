@@ -789,6 +789,7 @@ impl OpenCADStudio {
     /// Gather the full persisted config (all sections) from live app state.
     pub(in crate::app) fn current_config(&self) -> crate::app::config::AppConfig {
         crate::app::config::AppConfig {
+            project_hosts: self.project_hosts.preferences(),
             settings: self.current_settings(),
             theme: self.theme.ui_theme.clone(),
             recent: crate::app::config::RecentConfig {

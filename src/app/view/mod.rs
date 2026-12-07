@@ -4031,6 +4031,7 @@ bg={bg_ms:.1}ms n={view_count}"
                         tab.history.redo_stack.len(),
                         menus_in_title
                             .then(|| crate::ui::menu_bar::view_inline(self.menu_context())),
+                        tab.project_binding().is_some(),
                     ),
                     &tab.tab_display_name(),
                     tab.dirty,
@@ -5108,6 +5109,23 @@ fn doc_tab_menu_items(
     items.push(Item::Separator);
     items.push(Item::new(t!("New"), Message::Tab(TabMsg::New)));
     items.push(Item::new(t!("Open"), Message::FileOpen(FileOpenMsg::OpenFile)));
+    use crate::ui::project_hosts::ProjectHostMsg;
+    items.push(Item::new(
+        crate::tr!("project-hosts", "open"),
+        Message::ProjectHost(ProjectHostMsg::ShowOpen),
+    ));
+    if tabs.get(active_tab).is_some_and(|tab| !tab.is_start) {
+        items.push(Item::new(
+            crate::tr!("project-hosts", "save"),
+            Message::ProjectHost(ProjectHostMsg::ShowSave),
+        ));
+        if tabs[active_tab].project_binding().is_some() {
+            items.push(Item::new(
+                crate::tr!("project-hosts", "history"),
+                Message::ProjectHost(ProjectHostMsg::ActiveHistory),
+            ));
+        }
+    }
     items.push(Item::new(t!("Save All"), Message::DocTab(DocTabMsg::SaveAll)));
     items.push(Item::new(t!("Close All"), Message::DocTab(DocTabMsg::CloseAll)));
     items.push(Item::Separator);
@@ -5671,6 +5689,11 @@ fn start_page_content<'a>(
             }
         },
         outline_btn(crate::tr!("start", "open-file"), Message::FileOpen(FileOpenMsg::OpenFile)).into(),
+        outline_btn(
+            crate::tr!("project-hosts", "open"),
+            Message::ProjectHost(crate::ui::project_hosts::ProjectHostMsg::ShowOpen),
+        )
+        .into(),
         donate_btn.into(),
     ])
     .spacing_x(crate::ui::style::start_metrics::ACTION_GAP)

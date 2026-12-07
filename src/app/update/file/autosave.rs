@@ -108,6 +108,9 @@ impl OpenCADStudio {
     /// remove misses the snapshot a round wrote (and vice versa).
     #[cfg(target_arch = "wasm32")]
     pub(in crate::app) fn web_autosave_key(tab: &crate::app::tab_document::DocumentTab) -> String {
+        if let Some(binding) = tab.project_binding() {
+            return binding.autosave_name();
+        }
         tab.current_path
             .as_ref()
             .and_then(|path| path.file_name())
@@ -128,6 +131,7 @@ impl OpenCADStudio {
         for i in 0..self.tabs.len() {
             if self.tabs[i].block_test.is_some()
                 || !self.tabs[i].dirty
+                || self.project_hosts.saving(self.tabs[i].id)
                 || self.tabs[i]
                     .ifccad_session
                     .as_ref()
@@ -170,6 +174,7 @@ impl OpenCADStudio {
         for i in 0..self.tabs.len() {
             if self.tabs[i].block_test.is_some()
                 || !self.tabs[i].dirty
+                || self.project_hosts.saving(self.tabs[i].id)
                 || self.tabs[i]
                     .ifccad_session
                     .as_ref()
@@ -500,7 +505,7 @@ impl OpenCADStudio {
         let mut names: Vec<String> = Vec::new();
         let mut active = 0;
         for (index, tab) in self.tabs.iter().enumerate() {
-            if tab.is_start || tab.block_test.is_some() {
+            if tab.is_start || tab.block_test.is_some() || tab.project_binding().is_some() {
                 continue;
             }
             if index == self.active_tab {

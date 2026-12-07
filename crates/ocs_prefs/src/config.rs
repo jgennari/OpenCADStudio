@@ -28,6 +28,9 @@ pub struct AppConfig {
     pub theme: UiThemeConfig,
     /// Recent-files list + retained count.
     pub recent: RecentConfig,
+    /// Successfully connected project base URLs, most recent first. Never contains tokens.
+    #[serde(deserialize_with = "lenient_or_default")]
+    pub project_hosts: Vec<String>,
     /// Last selected section on the tabbed Start page.
     pub start: StartConfig,
     /// Which status-bar pills the user has hidden.
@@ -98,6 +101,7 @@ impl Default for AppConfig {
             settings: UserSettings::default(),
             theme: UiThemeConfig::default(),
             recent: RecentConfig::default(),
+            project_hosts: Vec::new(),
             start: StartConfig::default(),
             statusbar: StatusBarConfig::default(),
             dock: crate::ui::dock::DockState::default(),

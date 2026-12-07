@@ -20,6 +20,7 @@ pub(crate) use ocs_prefs::config;
 #[cfg(not(target_arch = "wasm32"))]
 pub use automation::{export_headless, run_batch, serve};
 mod annotation_data;
+mod project_hosts;
 mod array_grips;
 mod block_action_bars;
 mod block_actions;
@@ -513,6 +514,7 @@ pub(crate) struct VpMaxState {
 }
 
 pub(super) struct OpenCADStudio {
+    project_hosts: Box<project_hosts::State>,
     /// The application's run (`Lifecycle`).
     pub(crate) lifecycle: Lifecycle,
     /// Data extraction tables gone out of date (`ExtractionState`).
@@ -2738,6 +2740,7 @@ impl OpenCADStudio {
         // explicitly (File → New); we never auto-spawn Drawing1.
         let start_tab = DocumentTab::new_start();
         let mut app = Self {
+            project_hosts: Box::new(project_hosts::State::from_preferences(&config.project_hosts)),
             lifecycle: Lifecycle {
                 read_only: false,
                 update_notice_version: None,

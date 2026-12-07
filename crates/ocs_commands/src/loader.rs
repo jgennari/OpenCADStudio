@@ -368,7 +368,7 @@ pub async fn open_bytes_web(
     // absent filesystem — is what re-resolves that reference in-session.
     crate::io::xref::register_source(&name, Arc::new(bytes.to_vec()));
     let size_bytes = bytes.len() as u64;
-    let result = load_web_bytes(&name, &bytes, progress.clone(), false, "", None).await;
+    let result = load_web_bytes(&name, &bytes, progress.clone(), false, "", None, true).await;
     let keep_for_recovery = result
         .as_ref()
         .err()
@@ -399,7 +399,7 @@ pub async fn recover_web_bytes(
     initial_stats: Option<document::ReadStats>,
 ) -> WebOpenOutcome {
     let size_bytes = bytes.len() as u64;
-    let result = load_web_bytes(&name, &bytes, progress, true, &initial_error, initial_stats).await;
+    let result = load_web_bytes(&name, &bytes, progress, true, &initial_error, initial_stats, true).await;
     WebOpenOutcome {
         name,
         size_bytes,
@@ -437,7 +437,7 @@ async fn open_recent_web_attempt(
         }
     };
     progress.set(OPEN_PHASE_READING, 1000, bytes.len(), bytes.len());
-    let result = load_web_bytes(&name, &bytes, progress, recovery_mode, &initial_error, None).await;
+    let result = load_web_bytes(&name, &bytes, progress, recovery_mode, &initial_error, None, true).await;
     // A recent reopened from OPFS registers like a picked or dropped file,
     // so it can serve as another drawing's xref in this session.
     #[cfg(target_arch = "wasm32")]
@@ -465,6 +465,7 @@ async fn load_web_bytes(
     recovery_mode: bool,
     initial_error: &str,
     mut initial_stats: Option<document::ReadStats>,
+    resolve_references: bool,
 ) -> Result<OpenedDrawing, OpenLoadError> {
     progress.set(OPEN_PHASE_PARSING, 1000, 0, 1);
     let is_ifccad = is_ifccad_path(Path::new(name), Some(bytes));
@@ -527,7 +528,11 @@ async fn load_web_bytes(
     // registry (see `resolve_web_xrefs`) before the caches snapshot the
     // document, so merged xref geometry is part of the caches — the same
     // phase order the native open uses.
-    let xref_infos = resolve_web_xrefs(&mut doc, progress.clone(), ifccad_session.as_ref()).await;
+    let xref_infos = if resolve_references {
+        resolve_web_xrefs(&mut doc, progress.clone(), ifccad_session.as_ref()).await
+    } else {
+        Vec::new()
+    };
     let mut caches = crate::scene::build_derived_caches(&doc);
     caches.read_stats = Some(outcome.stats);
     caches.xrefs = xref_infos;
@@ -614,7 +619,7 @@ pub async fn open_dropped(
     progress.set(crate::io::OPEN_PHASE_READING, 500, 1, 2);
     let bytes: std::sync::Arc<[u8]> = std::sync::Arc::from(bytes);
     let size_bytes = bytes.len() as u64;
-    let result = load_web_bytes(&name, &bytes, progress, false, "", None).await;
+    let result = load_web_bytes(&name, &bytes, progress, false, "", None, true).await;
     let keep_for_recovery = result
         .as_ref()
         .err()
@@ -629,4 +634,56 @@ pub async fn open_dropped(
         cache_bytes,
         record_recent: false,
     }
+}
+
+/// Read a standalone project drawing without making a local file, recent
+/// entry, or name-keyed web reference out of the remote bytes.
+#[cfg(target_arch = "wasm32")]
+pub async fn open_project_bytes(
+    name: String,
+    bytes: Vec<u8>,
+    progress: Arc<OpenProgressState>,
+) -> Result<OpenedDrawing, OpenLoadError> {
+    load_web_bytes(&name, &bytes, progress, false, "", None, false).await
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn open_project_bytes(
+    name: String,
+    bytes: Vec<u8>,
+    progress: Arc<OpenProgressState>,
+) -> Result<OpenedDrawing, OpenLoadError> {
+    use document::{DwgReader, DxfReader};
+    use std::io::Cursor;
+    let path = PathBuf::from(&name);
+    progress.set(OPEN_PHASE_PARSING, 1000, 0, 1);
+    let outcome = if name.to_ascii_lowercase().ends_with(".dxf") {
+        DxfReader::from_reader(Cursor::new(bytes))
+            .and_then(|reader| reader.read_with_stats())
+            .map_err(|error| OpenLoadError::from(error.to_string()))?
+    } else {
+        let len = bytes.len() as u64;
+        let options = ocs_save::dwg_read_options(false, len);
+        DwgReader::from_stream_with_options(Cursor::new(bytes), options)
+            .read_with_stats()
+            .map_err(|error| OpenLoadError::from(ocs_save::dwg_read_error_message(&error, len)))?
+    };
+    let mut doc = outcome.document;
+    normalize_block_origins(&mut doc);
+    crate::entities::center_native::import(&mut doc);
+    if name.to_ascii_lowercase().ends_with(".dxf") {
+        fix_dxf_layout_plot_settings(&mut doc);
+        fix_dxf_attribute_insertion(&mut doc);
+    }
+    fix_viewport_status_flags(&mut doc);
+    fix_double_placed_dimension_pictures(&mut doc);
+    fix_current_style_names(&mut doc);
+    crate::entities::field::local_header_dates(&mut doc);
+    doc.source_path = Some(name.clone());
+    crate::entities::field::update_fields(&mut doc, 1, None);
+    crate::io::linetypes::repair_document(&mut doc);
+    progress.set(OPEN_PHASE_CACHING, 7000, 0, 1);
+    let mut caches = crate::scene::build_derived_caches(&doc);
+    caches.read_stats = Some(outcome.stats);
+    Ok((name, path, doc, caches, None))
 }
