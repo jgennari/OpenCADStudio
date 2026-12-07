@@ -582,6 +582,10 @@ impl OpenCADStudio {
                     return Task::none();
                 }
                 let i = self.active_tab;
+                if self.git_save_in_flight(i) {
+                    self.command_line.push_info(crate::t!("Save already running for this drawing.").as_ref());
+                    return Task::none();
+                }
                 self.save_dialog.save_dialog_for_unsaved = false;
                 self.open_save_dialog_window(i)
             }

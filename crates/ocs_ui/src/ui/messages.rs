@@ -1952,6 +1952,29 @@ pub enum PanelsMsg {
 
 /// Opening drawings: the file dialog, recent files, links and folders: the messages it sends the application.
 #[derive(Debug, Clone)]
+pub enum GitMsg {
+    Toggle,
+    Url(String),
+    Username(String),
+    Token(String),
+    Path(String),
+    Note(String),
+    Connect,
+    Recent(String),
+    Open(String),
+    SaveNew,
+    History,
+    Restore(String),
+    Retry,
+    RetryConnected,
+    AskUseRemote,
+    CancelUseRemote,
+    UseRemote,
+    Reply(Result<serde_json::Value, String>),
+    Loaded(Result<Box<crate::loader::OpenedDrawing>, String>),
+}
+
+#[derive(Debug, Clone)]
 pub enum FileOpenMsg {
     OpenFile,
     /// File picker returned. `Some((path, size_in_bytes))` → start loading;

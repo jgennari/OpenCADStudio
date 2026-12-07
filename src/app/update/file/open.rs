@@ -508,6 +508,7 @@ impl OpenCADStudio {
         saved?;
 
         if set_current_path {
+            self.tabs[i].git_binding = None;
             self.tabs[i].current_path = Some(path.clone());
             self.tabs[i].scene.session.document.version = version;
             if path_changed {
@@ -599,8 +600,17 @@ impl OpenCADStudio {
         name: String,
         path: std::path::PathBuf,
         doc: document::Document,
-        mut caches: crate::scene::DerivedCaches,
+        caches: crate::scene::DerivedCaches,
         ifccad_session: Option<ocs_save::IfccadSession>,
+    ) -> Task<Message> {
+        self.install_opened_drawing((name, path, doc, caches, ifccad_session), None, None)
+    }
+
+    pub(in crate::app) fn install_opened_drawing(
+        &mut self,
+        (name, path, doc, mut caches, ifccad_session): crate::loader::OpenedDrawing,
+        git_binding: Option<crate::app::git_project::Binding>,
+        replace_tab: Option<usize>,
     ) -> Task<Message> {
         // If the user clicked Cancel while the parser was running, the
         // overlay state was cleared and we silently drop the result.
@@ -613,7 +623,7 @@ impl OpenCADStudio {
         // silently replaces the other tab's. Warn at open time — the
         // desktop identifies drawings by full path and needs no such check.
         #[cfg(target_arch = "wasm32")]
-        if self.tab_showing(&path).is_some() {
+        if git_binding.is_none() && self.tab_showing(&path).is_some() {
             self.command_line.push_warning(
                 crate::tf!(
                     "\"{}\" is already open in another tab. On the web both \
@@ -719,7 +729,11 @@ impl OpenCADStudio {
         #[cfg(target_arch = "wasm32")]
         self.warn_unresolved_xrefs(&caches.xrefs);
         #[cfg(not(target_arch = "wasm32"))]
-        let thumbs_task = self.push_recent(path.clone());
+        let thumbs_task = if git_binding.is_none() {
+            self.push_recent(path.clone())
+        } else {
+            Task::none()
+        };
         #[cfg(target_arch = "wasm32")]
         let thumbs_task = Task::none();
 
@@ -727,10 +741,14 @@ impl OpenCADStudio {
             let t = &self.tabs[self.active_tab];
             !t.is_start
                 && t.current_path.is_none()
+                && t.git_binding.is_none()
                 && !t.dirty
                 && self.tabs[self.active_tab].scene.session.document.entities().count() == 0
         };
-        let i = if current_is_empty {
+        let i = if let Some(i) = replace_tab {
+            self.active_tab = i;
+            i
+        } else if current_is_empty {
             self.active_tab
         } else {
             self.tab_counter += 1;
@@ -804,10 +822,22 @@ impl OpenCADStudio {
             .file_jobs.opening
             .as_ref()
             .and_then(|opening| opening.fingerprint.clone());
-        self.tabs[i].current_path = Some(path.clone());
+        self.tabs[i].current_path = git_binding.is_none().then(|| path.clone());
+        if git_binding.is_some() {
+            self.tabs[i].tab_title = name.clone();
+            #[cfg(target_arch = "wasm32")]
+            crate::io::fs_access::drop_handle(self.tabs[i].id);
+        }
+        self.tabs[i].git_binding = git_binding;
         #[cfg(not(target_arch = "wasm32"))]
-        self.install_native_edit_guard(i, &path, opened_fingerprint);
-        self.tabs[i].scene.models.material_base_dir = path.parent().map(std::path::Path::to_path_buf);
+        if self.tabs[i].git_binding.is_none() {
+            self.install_native_edit_guard(i, &path, opened_fingerprint);
+        }
+        self.tabs[i].scene.models.material_base_dir = self.tabs[i]
+            .current_path
+            .as_ref()
+            .and_then(|p| p.parent())
+            .map(std::path::Path::to_path_buf);
         self.tabs[i].scene.session.document = doc;
         self.tabs[i].xref_unloaded =
             crate::io::xref_model::UnloadSet::from_document(&self.tabs[i].scene.session.document);
@@ -964,7 +994,9 @@ impl OpenCADStudio {
             .current_table_style_name
             .clone();
         #[cfg(not(target_arch = "wasm32"))]
-        self.notice_newer_autosave(i, &path);
+        if self.tabs[i].git_binding.is_none() {
+            self.notice_newer_autosave(i, &path);
+        }
         self.tabs[i].active_mleader_style = self.tabs[i]
             .scene
             .session.document

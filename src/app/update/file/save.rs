@@ -990,6 +990,7 @@ impl OpenCADStudio {
         let Some(i) = self.tabs.iter().position(|tab| tab.id == tab_id) else {
             return recent_task;
         };
+        self.tabs[i].git_binding = None;
         self.tabs[i].current_path = Some(
             std::path::Path::new(&filename)
                 .file_name()
@@ -1715,6 +1716,7 @@ impl OpenCADStudio {
                             &outcome.path,
                         );
                     }
+                    self.tabs[i].git_binding = None;
                     self.tabs[i].current_path = Some(outcome.path.clone());
                     self.tabs[i].scene.session.document.version = outcome.version;
                     if matches!(
@@ -1971,6 +1973,9 @@ impl OpenCADStudio {
         ) {
             return task;
         }
+        if let Some(task) = self.git_normal_save(i, false) {
+            return task;
+        }
         // Web serializes immediately below. Native preparation happens
         // once after the destination/version is known.
         #[cfg(target_arch = "wasm32")]
@@ -2024,6 +2029,12 @@ impl OpenCADStudio {
             return Task::none();
         }
         self.active_tab = tab_idx;
+        if self.tabs[tab_idx].git_binding.is_some() {
+            let close_after = std::mem::take(&mut self.save_dialog.save_dialog_for_unsaved);
+            if let Some(task) = self.git_normal_save(tab_idx, close_after) {
+                return task;
+            }
+        }
         // Every caller of this entry (Save/QSAVE, the save-before-close
         // flow) is plain-save semantics: on the web, the tab's retained
         // FS Access handle may be written through directly. Save As opens

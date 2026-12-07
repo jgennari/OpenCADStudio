@@ -12,6 +12,9 @@ static AUDIT_ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 pub mod app;
 
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use ocs_commands::git_native;
+
 pub use ocs_base::{perf_record, perf_record_diagnostic, t, tf, tr};
 pub use ocs_model::{impl_entity_basics, impl_entity_basics_with_text_styles};
 

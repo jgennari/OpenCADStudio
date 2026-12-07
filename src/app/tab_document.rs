@@ -164,6 +164,7 @@ pub(super) struct DocumentTab {
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) disk_fingerprint: Option<crate::io::edit_lock::FileFingerprint>,
     pub(super) dirty: bool,
+    pub(super) git_binding: Option<super::git_project::Binding>,
     /// USERS1..USERS5: the drawing's string registers. Like the reference
     /// application they live with the open drawing and are not saved.
     pub(super) user_strings: [String; 5],
@@ -928,6 +929,7 @@ impl DocumentTab {
             #[cfg(not(target_arch = "wasm32"))]
             disk_fingerprint: None,
             dirty: false,
+            git_binding: None,
             user_strings: Default::default(),
             recovery_save_as_required: false,
             ifccad_alpha_acknowledged: false,

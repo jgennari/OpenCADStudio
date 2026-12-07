@@ -17,6 +17,7 @@ pub(crate) mod alt_code;
 mod automation;
 pub(crate) mod control;
 pub(crate) use ocs_prefs::config;
+mod git_project;
 #[cfg(not(target_arch = "wasm32"))]
 pub use automation::{export_headless, run_batch, serve};
 mod annotation_data;
@@ -676,6 +677,7 @@ pub(super) struct OpenCADStudio {
     /// The plugin host (`PluginHost`).
     pub(crate) plugins: Box<PluginHost>,
     control: control::State,
+    git_project: git_project::Panel,
     tabs: Vec<DocumentTab>,
     active_tab: usize,
     tab_counter: usize,
@@ -3551,6 +3553,7 @@ impl OpenCADStudio {
                 plugin_serving: false,
             }),
             control: control::State::new(),
+            git_project: Default::default(),
             tabs: vec![start_tab],
             active_tab: 0,
             tab_counter: 0,

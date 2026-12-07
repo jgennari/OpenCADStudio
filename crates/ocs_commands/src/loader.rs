@@ -384,6 +384,16 @@ pub async fn open_bytes_web(
     }
 }
 
+/// Parse repository bytes without adding them to the browser's file/recent registry.
+#[cfg(target_arch = "wasm32")]
+pub async fn open_repository_bytes(
+    name: String,
+    bytes: Arc<[u8]>,
+    progress: Arc<OpenProgressState>,
+) -> Result<OpenedDrawing, String> {
+    load_web_bytes(&name, &bytes, progress, false, "", None).await.map_err(|e| e.message)
+}
+
 /// Reopen a browser-private recent copy without showing the file picker.
 #[cfg(target_arch = "wasm32")]
 pub async fn open_recent_web(path: PathBuf, progress: Arc<OpenProgressState>) -> WebOpenOutcome {

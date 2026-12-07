@@ -103,6 +103,7 @@ impl OpenCADStudio {
             Message::DataExtraction(msg) => self.update_data_extraction(msg),
 
             Message::ModelExchange(msg) => self.update_model_exchange(msg),
+            Message::Git(msg) => self.update_git(msg),
             Message::Save(msg) => self.update_save(msg),
             Message::RenderMenu(msg) => self.update_render_menu(msg),
             Message::Panels(msg) => self.update_panels(msg),

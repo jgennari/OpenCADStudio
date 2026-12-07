@@ -259,6 +259,8 @@ pub const MAX_SELECTED_GRIPS: usize = 4096;
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct UserSettings {
+    pub git_recent_urls: Vec<String>,
+    pub git_sync_states: std::collections::BTreeMap<String, String>,
     pub block_editor: BlockEditorPreferences,
     pub spacemouse: crate::input::spacemouse::Preferences,
     pub dyn_input: bool,
@@ -932,6 +934,8 @@ pub fn clamp_clipromptlines(v: i32) -> i32 {
 impl Default for UserSettings {
     fn default() -> Self {
         Self {
+            git_recent_urls: Vec::new(),
+            git_sync_states: Default::default(),
             block_editor: BlockEditorPreferences::default(),
             spacemouse: crate::input::spacemouse::Preferences::default(),
             dyn_input: true,

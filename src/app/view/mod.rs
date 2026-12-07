@@ -3887,19 +3887,18 @@ bg={bg_ms:.1}ms n={view_count}"
         // The drawing tabs sit over the drawing, between the docks, unless
         // they are set to run across the window above the palettes.
         let center: Element<'_, Message> = if self.doc_tabs_in_center() {
-            column![
-                doc_tab_bar(
-                    &self.tabs,
-                    self.active_tab,
-                    self.doc_tabs_ui.hovered_doc_tab,
-                    self.doc_tabs_ui.doc_tab_menu,
-                    self.doc_tabs_ui.file_tabs_above_docks,
-                ),
-                viewport
-            ]
-            .width(Fill)
-            .height(Fill)
-            .into()
+            let mut col = column![doc_tab_bar(
+                &self.tabs,
+                self.active_tab,
+                self.doc_tabs_ui.hovered_doc_tab,
+                self.doc_tabs_ui.doc_tab_menu,
+                self.doc_tabs_ui.file_tabs_above_docks,
+                self.git_chrome_action(),
+            )];
+            if let Some(panel) = self.git_chrome_panel() {
+                col = col.push(panel);
+            }
+            col.push(viewport).width(Fill).height(Fill).into()
         } else {
             viewport
         };
@@ -4085,7 +4084,16 @@ bg={bg_ms:.1}ms n={view_count}"
                     self.doc_tabs_ui.hovered_doc_tab,
                     self.doc_tabs_ui.doc_tab_menu,
                     self.doc_tabs_ui.file_tabs_above_docks,
+                    self.git_chrome_action(),
                 ));
+            } else if !self.doc_tabs_in_center() {
+                // Explicitly hidden file tabs still leave projects reachable.
+                col = col.push(self.git_chrome_action());
+            }
+            if !self.doc_tabs_in_center() {
+                if let Some(panel) = self.git_chrome_panel() {
+                    col = col.push(panel);
+                }
             }
             let col = col.push(center_stack);
             // STATUSBAR 0 hides the status bar.
@@ -5235,6 +5243,7 @@ pub(super) fn doc_tab_bar<'a>(
     hovered_tab: Option<usize>,
     menu_open: bool,
     above_docks: bool,
+    git_action: Element<'a, Message>,
 ) -> Element<'a, Message> {
     use crate::ui::kit::menu;
     use crate::ui::style::{chrome, kit_metrics as km, text as ui_text};
@@ -5411,6 +5420,7 @@ pub(super) fn doc_tab_bar<'a>(
         row![
             tabs_row.wrap().vertical_spacing(km::TAB_GAP),
             empty,
+            git_action,
             menu_btn
         ]
         .align_y(iced::alignment::Vertical::Top)
@@ -5430,7 +5440,7 @@ pub(super) fn doc_tab_bar<'a>(
                 .height(iced::Length::Fixed(km::TAB_H)),
             move || menu::view(doc_tab_menu_items(tabs, active_tab, above_docks)),
         );
-        row![strip, menu_btn].align_y(iced::alignment::Vertical::Top)
+        row![strip, git_action, menu_btn].align_y(iced::alignment::Vertical::Top)
     };
     column![
         container(bar)

@@ -9,6 +9,7 @@ use crate::ui::messages::ArrowKey;
 
 #[derive(Debug, Clone)]
 pub enum Message {
+    Git(crate::ui::messages::GitMsg),
     /// The civil Create Points menu at the canvas's right edge.
     PointsMenu(crate::ui::points_menu::PointsMenuMsg),
     GraphicAttributes(crate::ui::window::graphic_attributes::GraphicAttributesMsg),

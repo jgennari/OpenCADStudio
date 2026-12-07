@@ -9,6 +9,8 @@
 pub mod automation;
 pub mod command;
 pub mod entity_creation;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod git_native;
 pub mod loader;
 pub mod modules;
 pub mod output;
