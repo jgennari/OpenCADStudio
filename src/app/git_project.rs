@@ -637,7 +637,15 @@ impl OpenCADStudio {
                     Err(e) => return self.git_error(e),
                 };
                 b.version = saved;
-                self.git_record_state(&b.url, &reply);
+                // A new path can be pushed by itself while the original
+                // path still conflicts. The save response describes that
+                // copy, not necessarily the state of the whole workspace.
+                let verify_workspace =
+                    snapshot.attach && reply["state"] == "synced" && reply["detail"].is_string();
+                let url = b.url.clone();
+                if !verify_workspace {
+                    self.git_record_state(&url, &reply);
+                }
                 if self.git_project.connected == b.url && !self.git_project.paths.contains(&b.path)
                 {
                     self.git_project.paths.push(b.path.clone());
@@ -681,6 +689,10 @@ impl OpenCADStudio {
                     if snapshot.close_after {
                         return self.git_finish_close(i);
                     }
+                }
+                if verify_workspace {
+                    let input = self.git_input("list", &url);
+                    return self.git_start(Job::List(url, None), input);
                 }
             }
             Job::Restore(mut b, id, rev, open, doc) => {
