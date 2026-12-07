@@ -5,6 +5,11 @@
 # By design: the drawing is made, opened or saved. These are not edits.
 DocumentFile(FileOpened)
 Save(Finished)
+# Git save preparation and completion synchronize file metadata. The load
+# continuation opens or replaces a drawing with the user-selected revision.
+Git(SaveNew)
+Git(Reply)
+Git(Loaded)
 UnsavedDialog(Save)
 Script(Line) during EXIT
 Script(Pump)

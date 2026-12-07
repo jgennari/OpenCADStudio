@@ -1082,3 +1082,131 @@ async fn serialize(doc: document::Document, ext: String) -> Result<Vec<u8>, Stri
         crate::io::serialize_prepared_document(&prepared, &ext, false, None).await
     }
 }
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+    use iced::futures::{executor::block_on, StreamExt};
+
+    fn click(app: &mut OpenCADStudio, label: &str) {
+        let messages = {
+            let mut ui = iced_test::Simulator::with_size(
+                iced::Settings::default(),
+                (1600.0, 900.0),
+                app.view_main(),
+            );
+            ui.click(label).unwrap_or_else(|e| panic!("{label}: {e:?}"));
+            ui.into_messages().collect::<Vec<_>>()
+        };
+        for message in messages {
+            let _ = app.update(message);
+        }
+    }
+
+    fn finish_load(app: &mut OpenCADStudio, value: Value) {
+        let task = app.update(Message::Git(GitMsg::Reply(Ok(value))));
+        let mut stream = iced_runtime::task::into_stream(task).expect("drawing parser task");
+        while let Some(action) = block_on(stream.next()) {
+            if let iced_runtime::Action::Output(message @ Message::Git(GitMsg::Loaded(_))) = action
+            {
+                let _ = app.update(message);
+                return;
+            }
+        }
+        panic!("drawing parser produced no completion");
+    }
+
+    #[test]
+    fn git_project_native_chrome_smoke() {
+        let _lock = crate::headless_ui_lock();
+        std::thread::Builder::new()
+            .stack_size(32 * 1024 * 1024)
+            .spawn(|| {
+                const URL: &str = "https://git.invalid/drawings.git";
+                let send = |app: &mut OpenCADStudio, msg| {
+                    let _ = app.update(Message::Git(msg));
+                };
+                let reply = |app: &mut OpenCADStudio, value| {
+                    send(app, GitMsg::Reply(Ok(value)));
+                };
+                let mut app = OpenCADStudio::new_for_test();
+                app.win_size = (1600.0, 900.0).into();
+                app.active_modal = None;
+                app.pending.pending_startup_modals.clear();
+                click(&mut app, "Git project");
+                assert!(app.git_project.shown);
+                send(&mut app, GitMsg::Url(URL.into()));
+                click(&mut app, "Open repository");
+                assert!(matches!(&app.git_project.pending, Some(Job::List(url, None)) if url == URL));
+                reply(&mut app, json!({"paths":["plan.dxf"],"branch":"main","state":"pending"}));
+                assert_eq!(app.prefs.git_recent_urls, [URL]);
+
+                let _ = app.update(Message::Tab(TabMsg::New));
+                let new_tab = app.active_tab;
+                let new_id = app.tabs[new_tab].id;
+                send(&mut app, GitMsg::Path("first.dxf".into()));
+                click(&mut app, "Save to repository");
+                assert!(matches!(&app.git_project.pending, Some(Job::Save(b, snapshot))
+                    if b.version.is_empty() && snapshot.attach));
+                reply(&mut app, json!({"version":"created","state":"pending"}));
+                assert_eq!(app.tabs[new_tab].tab_display_name(), "first.dxf");
+                let _ = app.update(Message::Tab(TabMsg::Close(new_id)));
+
+                click(&mut app, "plan.dxf");
+                let doc = document::Document::new();
+                let data = STANDARD.encode(crate::io::save_to_bytes(&doc, "dxf", doc.version).unwrap());
+                finish_load(&mut app, json!({"version":"original","data":data,"state":"pending"}));
+                let i = app.active_tab;
+                assert_eq!(app.tabs[i].tab_display_name(), "plan.dxf");
+                assert!(app.tabs[i].current_path.is_none());
+
+                click(&mut app, "Git project · Sync pending");
+                assert!(!app.git_project.shown);
+                app.tabs[i].dirty = true;
+                let _ = app.on_save_file();
+                assert!(matches!(&app.git_project.pending, Some(Job::Save(b, _)) if b.version == "original"));
+                send(&mut app, GitMsg::Reply(Err("Rejected".into())));
+                assert!(app.tabs[i].dirty);
+                let _ = app.on_save_file();
+                reply(&mut app, json!({"version":"saved","state":"conflict"}));
+                assert!(!app.tabs[i].dirty);
+                click(&mut app, "Git project · Conflict");
+                assert!(app.git_project.shown);
+
+                click(&mut app, "History");
+                reply(&mut app, json!({"revisions":[{"id":"original","message":"First commit"}]}));
+                click(&mut app, "Restore as new commit");
+                finish_load(&mut app, json!({"version":"original","data":data}));
+                assert!(matches!(&app.git_project.pending, Some(Job::Restore(b, ..)) if b.version == "saved"));
+                reply(&mut app, json!({"version":"restored","state":"conflict"}));
+                assert_eq!(app.tabs[i].git_binding.as_ref().unwrap().version, "restored");
+
+                click(&mut app, "Use remote branch…");
+                app.tabs[i].dirty = true;
+                click(&mut app, "Use remote and reopen");
+                assert!(app.git_project.pending.is_none());
+                assert!(app.tabs[i].dirty);
+
+                send(&mut app, GitMsg::Path("copy.dxf".into()));
+                click(&mut app, "Save copy to repository");
+                reply(&mut app, json!({"version":"copied","state":"synced","detail":"Copy pushed"}));
+                assert_eq!(app.prefs.git_sync_states[URL], "conflict");
+                assert!(matches!(&app.git_project.pending, Some(Job::List(_, None))));
+                reply(&mut app, json!({"paths":["plan.dxf","copy.dxf"],"branch":"main","state":"conflict"}));
+                click(&mut app, "Use remote branch…");
+                click(&mut app, "Use remote and reopen");
+                assert!(matches!(&app.git_project.pending, Some(Job::UseRemote(_, Some(_)))));
+                reply(&mut app, json!({"state":"synced"}));
+                assert!(app.tabs[i].git_binding.as_ref().unwrap().stale);
+                reply(&mut app, json!({"paths":["plan.dxf","copy.dxf"],"branch":"main","state":"synced"}));
+                finish_load(&mut app, json!({"version":"copied","data":data,"state":"synced"}));
+                assert!(!app.tabs[i].git_binding.as_ref().unwrap().stale);
+                click(&mut app, "Retry sync");
+                assert!(matches!(&app.git_project.pending, Some(Job::Sync(url)) if url == URL));
+                reply(&mut app, json!({"state":"synced"}));
+            })
+            .unwrap()
+            .join()
+            .unwrap_or_else(|error| std::panic::resume_unwind(error));
+    }
+}
