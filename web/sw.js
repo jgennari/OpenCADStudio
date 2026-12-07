@@ -80,6 +80,8 @@ self.addEventListener("fetch", (event) => {
 
   // Only same-origin GETs are ours to serve.
   if (request.method !== "GET") return;
+  // Git discovery requests must never enter the app-shell cache.
+  if (request.cache === "no-store") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   // Never intercept embed=1 requests so embedded sessions stay directly

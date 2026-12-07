@@ -1,0 +1,19 @@
+{
+  "name": "ocs-browser-git",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test.mjs"
+  },
+  "dependencies": {
+    "@isomorphic-git/lightning-fs": "4.6.2",
+    "buffer": "6.0.3",
+    "isomorphic-git": "1.45.3"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "playwright": "1.57.0"
+  },
+  "version": "1.0.0"
+}
