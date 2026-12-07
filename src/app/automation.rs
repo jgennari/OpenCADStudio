@@ -1623,7 +1623,10 @@ impl OpenCADStudio {
                 }
             }
             "plugin_panels" => self.plugin_panels_read(&req),
+            #[cfg(not(target_arch = "wasm32"))]
             "plugin_ops" => self.plugin_ops_read(),
+            #[cfg(target_arch = "wasm32")]
+            "plugin_ops" => json!({"ok": true, "ops": []}),
             "plugin_panel_action" => self.plugin_panel_action(&req),
             "" => err("missing \"op\""),
             other => err(format!("unknown op: {other}")),
@@ -1632,6 +1635,7 @@ impl OpenCADStudio {
 
     /// API v47: the host's operation registry, the same catalog a plugin
     /// reads with the op `ops.catalog@1`. A read; nothing is recorded.
+    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn plugin_ops_read(&self) -> Value {
         let ops: Vec<Value> = crate::plugin::ops::catalog()
             .into_iter()
@@ -2938,6 +2942,7 @@ mod tests {
     /// API v47: the bridge lists the host's operation registry, the catalog a
     /// plugin reads with the op `ops.catalog@1` through the same registry.
     #[test]
+    #[cfg(not(target_arch = "wasm32"))]
     fn plugin_ops_lists_the_host_operation_catalog() {
         let mut app = super::OpenCADStudio::new_for_test();
         app.automation_op(r#"{"op":"new"}"#);
