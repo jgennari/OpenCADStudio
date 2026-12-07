@@ -683,7 +683,11 @@ pub fn open_project_bytes(
     crate::entities::field::update_fields(&mut doc, 1, None);
     crate::io::linetypes::repair_document(&mut doc);
     progress.set(OPEN_PHASE_CACHING, 7000, 0, 1);
-    let mut caches = crate::scene::build_derived_caches(&doc);
+    let mut caches = crate::scene::build_derived_caches_with_progress(
+        &doc,
+        &|value| progress.set_fraction(OPEN_PHASE_CACHING, 7000, 2600, value as usize, 10000),
+        None,
+    );
     caches.read_stats = Some(outcome.stats);
     Ok((name, path, doc, caches, None))
 }
