@@ -4,7 +4,7 @@ Open **Git project**, enter the clone URL for a repository you can access, and c
 
 Once the drawing is attached, ordinary **Save** commits that drawing and tries to push it to the repository's default branch. You can enter a commit message in the Git panel before saving. **Synced** means the remote accepted the work. **Sync pending** means the client has a local commit. Reconnect and use **Retry sync** from the same browser profile or desktop installation. Clearing the editor site's browser data also clears its local Git storage, including any unpublished work.
 
-Open **History** to see revisions of the current path. **Restore as new commit** saves the selected revision's drawing bytes as a new change. When two clients edit the same drawing, Open CAD Studio keeps the local commit and reports a conflict. To keep both drawings, save your version under a new path before resuming work on the remote version.
+Open **History** to see revisions of the current path. **Restore as new commit** saves the selected revision's drawing bytes as a new change. When two clients edit the same drawing, Open CAD Studio keeps the local commit and reports a conflict. To keep both drawings, use **Save copy to repository** with a new path. **Use remote branch…** lets you archive the local commits and reopen the version on the server.
 
 ## Connecting to a private repository
 
