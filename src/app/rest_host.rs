@@ -1,5 +1,7 @@
 //! The application as the REST front door serves it.
 
+#![cfg(not(target_arch = "wasm32"))]
+
 use super::OpenCADStudio;
 use crate::rest::RestHost;
 
