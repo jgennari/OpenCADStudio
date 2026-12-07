@@ -57,6 +57,8 @@
 
 Open CAD Studio is a cross-platform application for technical drawing, layout work, and solid modeling. It reads and writes DWG and DXF drawings natively, with a shared editing core across the desktop and browser versions.
 
+This fork also opens drawings from a Git repository. See [Working with Git drawings](docs/git-drawings.md) for repository setup, authentication, and saving.
+
 The project is under active development. Keep backups of important production drawings and report reproducible problems through [GitHub Issues](https://github.com/HakanSeven12/OpenCADStudio/issues).
 
 ## Highlights
